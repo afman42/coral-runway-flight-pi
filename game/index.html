@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Coral Runway — Sunset Rescue Flight</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    background: radial-gradient(circle at 50% 35%, #2a1636 0%, #140c1e 55%, #0a0710 100%);
+    font-family: "DejaVu Sans Mono", "Liberation Mono", ui-monospace, monospace;
+    color: #f6eee0;
+  }
+  #stage {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #view {
+    display: block;
+    width: 1280px; height: 720px;
+    transform-origin: center center;
+    background: #1a1226;
+    box-shadow: 0 0 90px rgba(255, 140, 90, 0.18);
+    border-radius: 2px;
+    image-rendering: auto;
+  }
+  #overlay { display: none; }
+  noscript {
+    position: fixed; inset: 0; display: grid; place-items: center;
+    font-size: 18px; letter-spacing: 0.08em;
+  }
+</style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="view" width="1280" height="720" aria-label="Coral Runway flight game"></canvas>
+  </div>
+  <div id="overlay" aria-hidden="true">
+    <span>CORAL RUNWAY</span>
+  </div>
+  <noscript>CORAL RUNWAY NEEDS JAVASCRIPT</noscript>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
