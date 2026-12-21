@@ -224,6 +224,18 @@ function gridPoint(cam, fwd, lat) {
   };
 }
 
+// Soft drifting cloud shadow sampled per grid cell. Two overlapping wave fronts keep the
+// pattern non-repeating across the whole island without any texture work.
+const CLOUD_SHADE = [58, 34, 66];
+
+function cloudShadeAt(x, z, t) {
+  const a = Math.sin(x * 0.0016 + z * 0.0011 + t * 0.045);
+  const b = Math.sin(x * 0.0009 - z * 0.0019 - t * 0.031);
+  const band = smoothstep(0.58, 1.02, (a + b) * 0.5);
+  const freckle = 0.75 + 0.25 * Math.sin(x * 0.006 + z * 0.005 + t * 0.2);
+  return band * freckle * 0.95;
+}
+
 export function drawTerrain(ctx, cam, t) {
   const ROWS = 42;
   const COLS = 30;
@@ -261,16 +273,22 @@ export function drawTerrain(ctx, cam, t) {
       const lit = clamp(0.5 + slope * 0.012, 0.2, 1.25);
       col = [col[0] * lit, col[1] * lit * 0.99, col[2] * lit * 1.02];
       const hAvg = (a.h + b.h + c2.h + d.h) * 0.25;
+      const nearFade = clamp(1 - depth / 2600, 0, 1);
       if (hAvg < 0.4) {
-        // water sparkle toward the sun, stronger on the lagoon
-        const glit = Math.pow(Math.max(0, Math.sin(a.x * 0.031 + t * 0.9) * Math.cos(a.z * 0.027 - t * 0.7)), 8);
-        col = mixColor(col, C.sunGlow, glit * 0.5 * clamp(1 - depth / 2600, 0, 1));
+        // water sparkle: long corrugated sheets toward the sun plus tight crest glints
+        const sheet = Math.pow(Math.max(0, Math.sin(a.x * 0.021 + t * 0.55)), 6) *
+          Math.pow(Math.max(0, Math.cos(a.z * 0.018 - t * 0.42)), 3);
+        const sparkle = Math.pow(Math.max(0, Math.sin(a.x * 0.055 + t * 1.15) * Math.cos(a.z * 0.048 - t * 0.95)), 10);
+        col = mixColor(col, C.sunGlow, (sheet * 0.34 + sparkle * 0.72) * nearFade);
         const shimmer = 0.5 + 0.5 * Math.sin((a.x + a.z) * 0.012 + t * 1.4);
-        col = mixColor(col, C.foam, shimmer * 0.06);
+        col = mixColor(col, C.foam, shimmer * 0.07);
       } else if (hAvg > 40 && hAvg < 500) {
         const dirt = Math.sin(a.x * 0.004) * Math.cos(a.z * 0.0035);
         col = mixColor(col, C.forest, clamp(dirt, 0, 1) * 0.14);
       }
+      // drifting cloud shade: two slowly crossing bands of soft shadow
+      const cs = cloudShadeAt(a.x, a.z, t);
+      if (cs > 0.001) col = mixColor(col, CLOUD_SHADE, cs * (hAvg < 0.4 ? 0.3 : 0.4));
       const hForHaze = (a.h + b.h + c2.h + d.h) * 0.25;
       const shaded = hazeMix(col, depth, hForHaze > 220 ? 0.6 : 0.82);
       const pts = [
@@ -326,7 +344,8 @@ export function drawLavaGlow(ctx, cam, t) {
       const p = project(cam, x, y, z);
       if (!p.ok || p.depth < 30) continue;
       const flick = 0.6 + 0.4 * Math.sin(t * 3 + i * 1.3 + k);
-      radialGlow(ctx, p.x, p.y, Math.max(8, 96 * p.s), C.lava, 0.4 * flick);
+      radialGlow(ctx, p.x, p.y, Math.max(10, 132 * p.s), C.lava, 0.58 * flick);
+      radialGlow(ctx, p.x, p.y, Math.max(5, 44 * p.s), C.lavaHot, 0.4 * flick);
     }
   }
 }
@@ -637,9 +656,9 @@ function drawRing(ctx, cam, r, pulse, isNext, t) {
   if (!okAny) return;
   const center = project(cam, r.x, r.y, r.z);
   if (!center.ok || center.depth > 3600) return;
-  const glowA = isNext ? 0.42 + 0.24 * pulse : 0.2;
+  const glowA = isNext ? 0.62 + 0.34 * pulse : 0.2;
   // glow halo at the centre
-  radialGlow(ctx, center.x, center.y, Math.max(20, r.r * 2.4 * center.s), C.beacon, glowA * 0.5);
+  radialGlow(ctx, center.x, center.y, Math.max(20, r.r * 2.9 * center.s) * (isNext ? 1 + 0.1 * pulse : 1), C.beacon, glowA * 0.62);
   const drawPath = (width, color, alpha, blur) => {
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -661,8 +680,8 @@ function drawRing(ctx, cam, r, pulse, isNext, t) {
     ctx.restore();
   };
   // torus look: outer hot ring + inner thin ring + bright pulse ring for the next beacon
-  drawPath(5.4, C.beacon, 0.42, 24);
-  drawPath(2.6, C.beaconHot, isNext ? 0.95 : 0.6, 12);
+  drawPath(5.4, C.beacon, isNext ? 0.5 + 0.14 * pulse : 0.42, isNext ? 34 : 24);
+  drawPath(2.6, C.beaconHot, isNext ? 1.0 : 0.6, isNext ? 20 : 12);
   drawPath(0.9, C.beaconHot, 0.85, 0);
   if (isNext) {
     const k = 1 + 0.06 * pulse;
@@ -671,7 +690,7 @@ function drawRing(ctx, cam, r, pulse, isNext, t) {
       y: center.y + (p.y - center.y) * k,
     }));
     ctx.save();
-    ctx.globalAlpha = 0.55 + 0.35 * pulse;
+    ctx.globalAlpha = 0.68 + 0.32 * pulse;
     ctx.strokeStyle = rgb(C.amber);
     ctx.lineWidth = Math.max(1, 1.8 * center.s);
     ctx.beginPath();
