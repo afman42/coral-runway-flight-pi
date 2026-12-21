@@ -1,3 +1,9 @@
+// Coral Runway — Volcano Coast Rescue Flight (make.fun best-flight-game entry).
+// This entrypoint hands the entry in: it copies this directory's game/ and screenshots/ beside the
+// compiled output and writes dossier.json there with the vendored make.fun library, so a judge reads
+// one summary of the offline flight game. Nothing here draws: game/ is plain static files (no library,
+// no network request) and shots are pre-captured 1280x720 JPEGs in screenshots/.
+//
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
@@ -18,6 +24,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTES, INDEX_HTML_MAX_BYTES, type DossierCaps } from './vendor/makefun-game.ts';
+
+const ENTRY_NAME = 'Coral Runway — Volcano Coast Rescue Flight';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
@@ -43,6 +51,7 @@ try {
     join(out, 'dossier.json'),
     buildDossier(out, caps),
   );
+  console.log(`${ENTRY_NAME}: dossier.json written to ${join(out, 'dossier.json')}`);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
